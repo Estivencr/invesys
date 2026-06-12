@@ -6,7 +6,10 @@ import invensys.dto.AuthResponse;
 import invensys.dto.LoginRequest;
 import invensys.dto.RegisterRequest;
 import invensys.repository.UsuarioRepository;
+import invensys.security.JwtService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +19,8 @@ public class AuthService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final AuthenticationManager authenticationManager;
 
     public AuthResponse register(RegisterRequest request) {
 
@@ -36,18 +41,23 @@ public class AuthService {
 
         usuarioRepository.save(usuario);
 
-        return new AuthResponse(null, usuario.getUsername(), usuario.getRol().name());
+        String token = jwtService.generateToken(usuario.getUsername());
+        return new AuthResponse(token, usuario.getUsername(), usuario.getRol().name());
     }
 
     public AuthResponse login(LoginRequest request) {
 
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        request.getUsername(),
+                        request.getPassword()
+                )
+        );
+
         Usuario usuario = usuarioRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        if (!passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
-            throw new RuntimeException("Contraseña incorrecta");
-        }
-
-        return new AuthResponse(null, usuario.getUsername(), usuario.getRol().name());
+        String token = jwtService.generateToken(usuario.getUsername());
+        return new AuthResponse(token, usuario.getUsername(), usuario.getRol().name());
     }
 }
